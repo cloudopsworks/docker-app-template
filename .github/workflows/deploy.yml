@@ -131,9 +131,9 @@ jobs:
       ARM_CLIENT_SECRET: ${{ (inputs.cloud != 'AZURE' && inputs.cloud != 'DIGITALOCEAN') && secrets.azure_service_secret || '' }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@fe7fcc3272efdb1240980449f4773c072eb1cb46
+        uses: cloudopsworks/blueprints/cd/checkout@083cffbb7dffb0c7b5c2f69fc3e64dc458b90a40
         with:
-          blueprint_ref: 'fe7fcc3272efdb1240980449f4773c072eb1cb46'
+          blueprint_ref: '083cffbb7dffb0c7b5c2f69fc3e64dc458b90a40'
           source_ref: ${{ (inputs.cloud == 'AZURE' || inputs.cloud == 'DIGITALOCEAN') && github.sha || github.ref }}
 
       # Get Pipeline Config
@@ -165,7 +165,7 @@ jobs:
           observability_agent: ${{ inputs.observability_agent }}
 
       - name: Deploy Azure
-        if: ${{ inputs.cloud == 'AZURE' && inputs.cloud_type != 'apim' }}
+        if: ${{ inputs.cloud == 'AZURE' }}
         uses: ./bp/cd/deploy/app/azure
         with:
           cloud_type: ${{ inputs.cloud_type }}
@@ -223,10 +223,9 @@ jobs:
           observability_agent: ${{ inputs.observability_agent }}
 
       - name: Deploy API Azure
-        if: ${{ inputs.cloud == 'AZURE' && (inputs.cloud_type == 'apim' || inputs.apis_enabled) }}
+        if: ${{ inputs.cloud == 'AZURE' && inputs.apis_enabled }}
         uses: ./bp/cd/deploy/api/azure
         with:
-          cloud_type: apim
           token: ${{ github.token }}
           terraform_state_conf: ${{ vars.DEPLOYMENT_STATE_CONF || inputs.terraform_state_conf }}
           release_name: ${{ steps.config.outputs.release_name }}
