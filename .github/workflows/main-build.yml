@@ -60,6 +60,7 @@ jobs:
       cloud_type: ${{ steps.config.outputs.cloud_type }}
       runner_set: ${{ steps.config.outputs.runner_set != '' && steps.config.outputs.runner_set || vars.DEPLOYMENT_RUNNER_SET }}
       apis_enabled: ${{ steps.config.outputs.apis_enabled }}
+      deployment_image_required: ${{ steps.config.outputs.deployment_image_required }}
       container_enabled: ${{ steps.config.outputs.container_enabled }}
       project_key: ${{ steps.config.outputs.project_key }}
       project_owner: ${{ steps.config.outputs.project_owner }}
@@ -69,13 +70,15 @@ jobs:
       observability_agent: ${{ steps.config.outputs.observability_agent }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@v5.10
+        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
         with:
-          blueprint_ref: 'v5.10'
+          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
 
       - name: Pipeline Configuration
         id: config
         uses: ./bp/ci/config
+        with:
+          azure_native_deployments: ${{ vars.AZURE_NATIVE_DEPLOYMENTS == 'true' }}
 
       - name: Build Docker
         id: build
@@ -85,8 +88,12 @@ jobs:
           token: ${{ secrets.BOT_TOKEN }}
 
       - name: Build & Save Container
+        if: |
+          (((steps.config.outputs.cloud == 'DIGITALOCEAN' || (steps.config.outputs.cloud == 'AZURE' && vars.AZURE_NATIVE_DEPLOYMENTS == 'true')) && steps.config.outputs.deployment_image_required == 'true') ||
+           (!(steps.config.outputs.cloud == 'DIGITALOCEAN' || (steps.config.outputs.cloud == 'AZURE' && vars.AZURE_NATIVE_DEPLOYMENTS == 'true'))))
         uses: ./bp/ci/docker/container
         with:
+          local_image_only: ${{ (steps.config.outputs.cloud == 'DIGITALOCEAN' || (steps.config.outputs.cloud == 'AZURE' && vars.AZURE_NATIVE_DEPLOYMENTS == 'true')) }}
           semver: ${{ steps.build.outputs.semver }}
           environment: ${{ steps.config.outputs.environment }}
           package_name: ${{ steps.build.outputs.package_name }}
@@ -98,11 +105,13 @@ jobs:
           observability_agent: ${{ steps.config.outputs.observability_agent }}
 
   deploy-container:
+    if: >-
+      !(needs.code-build.outputs.cloud == 'DIGITALOCEAN' || (needs.code-build.outputs.cloud == 'AZURE' &&
+      vars.AZURE_NATIVE_DEPLOYMENTS == 'true')) &&
+      ((needs.code-build.outputs.deployment_enabled == 'true'))
     name: Deploy Container
     needs:
       - code-build
-    if: |
-      (needs.code-build.outputs.deployment_enabled == 'true')
     uses: ./.github/workflows/deploy-container.yml
     with:
       deployment_name: ${{ needs.code-build.outputs.deployment_name }}
@@ -126,11 +135,77 @@ jobs:
       azure_service_secret: ${{ secrets.BUILD_AZURE_SERVICE_SECRET }}
       gcp_credentials: ${{ secrets.BUILD_GCP_CREDENTIALS }}
 
+  deploy-container-native:
+    if: >-
+      needs.code-build.outputs.cloud == 'AZURE' &&
+      vars.AZURE_NATIVE_DEPLOYMENTS == 'true' &&
+      needs.code-build.outputs.deployment_enabled == 'true' &&
+      needs.code-build.outputs.deployment_image_required == 'true' &&
+      needs.code-build.outputs.is_library != 'true'
+    name: Deploy Azure Container
+    needs:
+      - code-build
+    permissions:
+      actions: write
+      contents: write
+      packages: write
+      statuses: write
+      pull-requests: write
+      issues: write
+      checks: write
+      id-token: write
+    uses: ./.github/workflows/deploy-container.yml
+    with:
+      native_azure: true
+      deployment_name: ${{ needs.code-build.outputs.deployment_name }}
+      cloud: ${{ needs.code-build.outputs.cloud }}
+      cloud_type: ${{ needs.code-build.outputs.cloud_type }}
+      runner_set: ${{ needs.code-build.outputs.runner_set }}
+      default_azure_rg: ${{ vars.BUILD_AZURE_RESOURCE_GROUP }}
+      default_registry_address: ${{ vars.DOCKER_REGISTRY_ADDRESS }}
+      project_key: ${{ needs.code-build.outputs.project_key }}
+      project_owner: ${{ needs.code-build.outputs.project_owner }}
+    secrets:
+      token: ${{ secrets.BOT_TOKEN }}
+
+  deploy-container-native-digitalocean:
+    if: >-
+      needs.code-build.outputs.cloud == 'DIGITALOCEAN' &&
+      needs.code-build.outputs.deployment_enabled == 'true' &&
+      needs.code-build.outputs.deployment_image_required == 'true' &&
+      needs.code-build.outputs.is_library != 'true'
+    name: Deploy DigitalOcean Container
+    needs:
+      - code-build
+    permissions:
+      actions: write
+      contents: write
+      packages: write
+      statuses: write
+      pull-requests: write
+      issues: write
+      checks: write
+    uses: ./.github/workflows/deploy-container.yml
+    with:
+      deployment_name: ${{ needs.code-build.outputs.deployment_name }}
+      cloud: ${{ needs.code-build.outputs.cloud }}
+      cloud_type: ${{ needs.code-build.outputs.cloud_type }}
+      runner_set: ${{ needs.code-build.outputs.runner_set }}
+      default_azure_rg: ${{ vars.BUILD_AZURE_RESOURCE_GROUP }}
+      default_registry_address: ${{ vars.DOCKER_REGISTRY_ADDRESS }}
+      project_key: ${{ needs.code-build.outputs.project_key }}
+      project_owner: ${{ needs.code-build.outputs.project_owner }}
+    secrets:
+      DIGITALOCEAN_REGISTRY_TOKEN: ${{ needs.code-build.outputs.cloud == 'DIGITALOCEAN' && secrets.DIGITALOCEAN_REGISTRY_TOKEN || '' }}
+      token: ${{ secrets.BOT_TOKEN }}
+
   release:
     name: 'Generate Release'
     needs:
       - code-build
       - deploy-container
+      - deploy-container-native
+      - deploy-container-native-digitalocean
     runs-on: ubuntu-latest
     if: |
       (! cancelled()) &&
@@ -160,6 +235,8 @@ jobs:
     needs:
       - code-build
       - deploy-container
+      - deploy-container-native
+      - deploy-container-native-digitalocean
     if: |
       (! cancelled()) && 
       (needs.code-build.result == 'success')
@@ -180,15 +257,17 @@ jobs:
       dtrack_token: ${{ secrets.DEPENDENCYTRACK_TOKEN }}
 
   deploy:
+    if: >-
+      !(needs.code-build.outputs.cloud == 'DIGITALOCEAN' || (needs.code-build.outputs.cloud == 'AZURE' &&
+      vars.AZURE_NATIVE_DEPLOYMENTS == 'true')) &&
+      ((! cancelled()) &&
+      (needs.code-build.result == 'success') &&
+      (needs.code-build.outputs.deployment_enabled == 'true') &&
+      (needs.code-build.outputs.is_library != 'true'))
     name: Deploy Application
     needs:
       - code-build
       - deploy-container
-    if: |
-      (! cancelled()) &&
-      (needs.code-build.result == 'success') &&
-      (needs.code-build.outputs.deployment_enabled == 'true') && 
-      (needs.code-build.outputs.is_library != 'true')
     uses: ./.github/workflows/deploy.yml
     with:
       deployment_name: ${{ needs.code-build.outputs.deployment_name }}
@@ -213,3 +292,87 @@ jobs:
       azure_service_id: ${{ secrets.DEPLOYMENT_AZURE_SERVICE_ID }}
       azure_service_secret: ${{ secrets.DEPLOYMENT_AZURE_SERVICE_SECRET }}
       gcp_credentials: ${{ secrets.DEPLOYMENT_GCP_CREDENTIALS }}
+
+  deploy-native:
+    if: >-
+      !cancelled() &&
+      needs.code-build.outputs.cloud == 'AZURE' &&
+      vars.AZURE_NATIVE_DEPLOYMENTS == 'true' &&
+      needs.code-build.result == 'success' &&
+      needs.code-build.outputs.cloud_type != 'none' &&
+      needs.code-build.outputs.deployment_enabled == 'true' &&
+      needs.code-build.outputs.is_library != 'true' &&
+      (needs.deploy-container-native.result == 'success' || (needs.deploy-container-native.result == 'skipped' &&
+      needs.code-build.outputs.deployment_image_required != 'true'))
+    name: Deploy Azure Application
+    needs:
+      - code-build
+      - deploy-container-native
+    permissions:
+      actions: write
+      contents: write
+      packages: write
+      statuses: write
+      pull-requests: write
+      issues: write
+      checks: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      native_azure: true
+      image: ${{ needs.deploy-container-native.outputs.image }}
+      deployment_name: ${{ needs.code-build.outputs.deployment_name }}
+      cloud: ${{ needs.code-build.outputs.cloud }}
+      cloud_type: ${{ needs.code-build.outputs.cloud_type }}
+      runner_set: ${{ needs.code-build.outputs.runner_set }}
+      default_azure_rg: ${{ vars.DEPLOYMENT_AZURE_RESOURCE_GROUP }}
+      terraform_state_conf: ${{ vars.DEPLOYMENT_STATE_CONF }}
+      semver: ${{ needs.code-build.outputs.semver }}
+      apis_enabled: ${{ needs.code-build.outputs.apis_enabled == 'true' }}
+      observability_enabled: ${{ needs.code-build.outputs.observability_enabled == 'true' }}
+      observability_agent: ${{ needs.code-build.outputs.observability_agent }}
+    secrets:
+      token: ${{ secrets.BOT_TOKEN }}
+
+  deploy-native-digitalocean:
+    if: >-
+      !cancelled() &&
+      needs.code-build.outputs.cloud == 'DIGITALOCEAN' &&
+      needs.code-build.result == 'success' &&
+      needs.code-build.outputs.cloud_type != 'none' &&
+      needs.code-build.outputs.deployment_enabled == 'true' &&
+      needs.code-build.outputs.is_library != 'true' &&
+      (needs.deploy-container-native-digitalocean.result == 'success' || (needs.deploy-container-native-digitalocean.result == 'skipped' &&
+      needs.code-build.outputs.deployment_image_required != 'true'))
+    name: Deploy DigitalOcean Application
+    needs:
+      - code-build
+      - deploy-container-native-digitalocean
+    permissions:
+      actions: write
+      contents: write
+      packages: write
+      statuses: write
+      pull-requests: write
+      issues: write
+      checks: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      image: ${{ needs.deploy-container-native-digitalocean.outputs.image }}
+      deployment_name: ${{ needs.code-build.outputs.deployment_name }}
+      cloud: ${{ needs.code-build.outputs.cloud }}
+      cloud_type: ${{ needs.code-build.outputs.cloud_type }}
+      runner_set: ${{ needs.code-build.outputs.runner_set }}
+      default_azure_rg: ${{ vars.DEPLOYMENT_AZURE_RESOURCE_GROUP }}
+      terraform_state_conf: ${{ vars.DEPLOYMENT_STATE_CONF }}
+      semver: ${{ needs.code-build.outputs.semver }}
+      apis_enabled: ${{ needs.code-build.outputs.apis_enabled == 'true' }}
+      observability_enabled: ${{ needs.code-build.outputs.observability_enabled == 'true' }}
+      observability_agent: ${{ needs.code-build.outputs.observability_agent }}
+    secrets:
+      DIGITALOCEAN_TOKEN: ${{ needs.code-build.outputs.cloud == 'DIGITALOCEAN' && secrets.DIGITALOCEAN_TOKEN || '' }}
+      DO_STATE_ACCESS_KEY_ID: ${{ needs.code-build.outputs.cloud == 'DIGITALOCEAN' && secrets.DO_STATE_ACCESS_KEY_ID || '' }}
+      DO_STATE_SECRET_ACCESS_KEY: ${{ needs.code-build.outputs.cloud == 'DIGITALOCEAN' && secrets.DO_STATE_SECRET_ACCESS_KEY || '' }}
+      SPACES_ACCESS_KEY_ID: ${{ needs.code-build.outputs.cloud == 'DIGITALOCEAN' && secrets.SPACES_ACCESS_KEY_ID || '' }}
+      SPACES_SECRET_ACCESS_KEY: ${{ needs.code-build.outputs.cloud == 'DIGITALOCEAN' && secrets.SPACES_SECRET_ACCESS_KEY || '' }}
+      token: ${{ secrets.BOT_TOKEN }}

@@ -111,10 +111,21 @@ repository_owner: "REPO_OWNER" # Required
 #    http_client_error_statuses: "400,401,403,404,405,409,410,429,500,501,502,503,504,505"
 #    http_server_error_statuses: "500,501,502,503,504,505"
 #
+# Optional API publication to an existing Azure API Management service.
+# Configure the API under .cloudopsworks/vars/apigw/.
+#apis:
+#  enabled: true
+#
 ## CD pipeline configuration uncomment and configure accordingly to enable
 # Target Cloud
-cloud: aws | azure | gcp | none
-# Cloud deployment type depends on the target cloud
-cloud_type: beanstalk | eks | lambda | aks | webapp | function | gke | appengine | cloudrun | kubernetes | none
+# Kubernetes previews run on existing AKS/DOKS with an isolated namespace.
+# preview:
+#   enabled: true
+#   kubernetes: true
+
+cloud: aws | azure | gcp | digitalocean | none
+# Cloud deployment type depends on the target cloud; see the README catalog.
+# DigitalOcean Functions, API Gateway policies, and device testing are unsupported.
+cloud_type: beanstalk | eks | lambda | aks | webapp | function | gke | appengine | cloudrun | kubernetes | containerapp | doks | appplatform | none
 # Indicate the Runner that will be used for the deployment - usually will be a hosted runner
 # runner_set: "arc-runner-set"
