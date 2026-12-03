@@ -37,7 +37,7 @@ Use this template when you want a repository that already includes:
 - CloudOps Works CI/CD configuration under `.cloudopsworks/`
 - GitHub Actions workflows for PR validation, main builds, deploys, and cleanup
 - deployment templates spanning AWS, Azure, and GCP targets
-- API Gateway sample definitions under `apifiles/`
+- Azure API Management sample definitions under `apifiles/azure/`
 - Dual GitVersion presets (GitFlow and GitHub Flow)
 - optional security scanning via Snyk, Semgrep, Trivy, and SonarQube
 
@@ -180,7 +180,11 @@ Enable in `inputs-global.yaml`:
 apis:
   enabled: true
 ```
-API definitions are read from `apifiles/`. Configure per-environment files under `.cloudopsworks/vars/apigw/`.
+Azure API Management reads specs from the shared `api_files_dir` (default
+`apifiles`). The [test YAML](apifiles/azure/test.yaml) and
+[status JSON](apifiles/azure/status.json) are configured through the API
+inventory and environment overlays in `.cloudopsworks/vars/apigw/`.
+AWS and GCP remain application-only in this template.
 
 ### Helm values overrides
 For Kubernetes targets, per-environment Helm overrides live under `.cloudopsworks/vars/helm/`.
@@ -235,10 +239,20 @@ its native path when `cloud: digitalocean` is selected and does not use OIDC.
 Close outstanding previews with their original provider, opt-in setting, state backend,
 namespace and credentials before changing any of them. A template rollback does not remove a preview.
 
+For an **Azure-only** repository that opts into native Azure, change
+`id-token: none` to `write` on the shared deployment permissions in
+`.github/workflows/main-build.yml`. For Azure preview image publication,
+make the same change on the `deploy-container` job in
+`.github/workflows/pr-build.yml`. Permissions apply to the entire job,
+not to a provider step. Leave OIDC off for AWS, GCP and DigitalOcean, and
+never grant it to the untrusted PR build job. Recheck these permissions
+after every template upgrade: Tronador replaces the workflow files.
+
 Custom callers of this template's reusable deployment or registry workflow must
 pass `native_azure: true` and grant their Azure-only calling job
 `permissions: {id-token: write}` **in addition to their other required
-permissions**. Do not add this permission to shared AWS/GCP or PR-build jobs.
+permissions**. Do not add this permission to shared AWS/GCP jobs or to the
+PR's untrusted `code-build` job.
 
 Set one `cloud` and `cloud_type` in `.cloudopsworks/vars/inputs-global.yaml`, then copy the matching catalog from the [upgrade mapping below](#step-2--identify-the-deployment-type-for-each-environment-file)
 to `.cloudopsworks/vars/inputs-<environment>.yaml` and replace its placeholders.
@@ -254,16 +268,39 @@ the selected target and its registry/state dependencies first.
 - **Docker builds:** This template publishes an OCI image and does not provide
   ZIP/package Functions or a prebuilt static directory. Azure Web App uses
   `azure.webapp.artifact_mode: image`.
-- **Azure API Management:** Provision the APIM service separately with infrastructure
-  IaC. To deploy APIs and policies alongside an Azure workload, set
-  `apis.enabled: true` in `inputs-global.yaml` and copy
-  `.cloudopsworks/vars/apigw/apis-AZURE-ENV.yaml` to
-  `.cloudopsworks/vars/apigw/apis-<environment>.yaml`. Set
-  `azure.apim.openapi_path` to a committed checkout-relative OpenAPI file.
-  Policies here are API-scoped. The infrastructure project based on
-  `terragrunt-project-template` owns the APIM service, global policies, shared
-  products, and API-to-product associations. APIM is not an application
-  deployment target.
+- **Azure API Management:** Enable `apis.enabled: true` in `inputs-global.yaml`
+  to publish APIs alongside a native Azure workload; APIM is not an application
+  target. List each API's `name` and `version` in
+  [`apis-global.yaml`](.cloudopsworks/vars/apigw/apis-global.yaml) and add a
+  matching `azure_apim` entry in the [dev](.cloudopsworks/vars/apigw/apis-dev.yaml),
+  [uat](.cloudopsworks/vars/apigw/apis-uat.yaml), or
+  [prod](.cloudopsworks/vars/apigw/apis-prod.yaml) overlay. For a **new** Azure
+  catalog, remove the first `# ` from lines between `BEGIN AZURE CATALOG` and
+  `END AZURE CATALOG` in the chosen overlay; the nested optional examples
+  remain commented. The template does not enable the catalog during an
+  upgrade. If your existing repository has no API catalog directory, copy
+  `apis-global.yaml` and the desired `apis-<environment>.yaml` files from this
+  template into `.cloudopsworks/vars/apigw/` before opting in. Do not replace
+  an active singleton overlay. New checkouts include the specs; in an existing repository, copy
+  [`azure/test.yaml`](apifiles/azure/test.yaml) and, optionally,
+  [`azure/status.json`](apifiles/azure/status.json) into the `azure/`
+  subdirectory of your shared `api_files_dir` (default `apifiles`) before enabling
+  the examples. Tronador does not copy application-owned specs during upgrades.
+  Give each entry a spec stem such as `azure/test` (no extension).
+  Enable the commented `status/v1` in both inventory and overlay to publish a
+  second API. Set `azure.resource_group` and `azure.api_management_name` to an
+  existing APIM service. The optional `service_url`, `subscription_required`,
+  `required_product_ids`, and `policy_xml` under `azure` are inherited by each
+  API unless overridden on its entry. Explicit `false` and `[]` override inherited
+  subscriptions and product checks. Use this policy only at API scope. The
+  platform Terragrunt project owns the APIM service, service-wide policies,
+  products, and associations; products listed here are read-only prerequisites.
+  For a test deployment, give the samples an HTTPS backend that serves
+  `/test` and `/status`, or use an API-level
+  [mock-response policy](https://learn.microsoft.com/azure/api-management/mock-response-policy).
+  The sample gateway paths are `/test-apis/api/2.0/test` and `/status/v1/status`.
+  Existing singleton `azure.apim.openapi_path` configurations retain their
+  state and must not be switched to a catalog without a reviewed state handoff.
 - **Previews:** Set `preview.enabled: true` and `preview.kubernetes: true` and
   configure `preview/inputs.yaml` and `preview/values.yaml` for the existing AKS
   or DOKS cluster. Previews use a PR-specific namespace and state. Do not enable

@@ -1,0 +1,7 @@
+# API inventory for Azure API Management. Docker's AWS/GCP deployment stays application-only.
+apis:
+  - name: test
+    version: v2
+  # To also publish status/v1, enable it here and in each target environment.
+  # - name: status
+  #   version: v1
