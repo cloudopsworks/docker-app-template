@@ -39,10 +39,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@c1fdcfa006d7203551969e7911ebae6a6fa33c1c
+        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
         with:
           source_ref: ${{ github.head_ref }}
-          blueprint_ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
+          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
 
       - name: Pipeline Configuration
         id: config
@@ -89,10 +89,10 @@ jobs:
       environment: ${{ steps.config.outputs.environment }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@c1fdcfa006d7203551969e7911ebae6a6fa33c1c
+        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
         with:
           source_ref: ${{ github.head_ref }}
-          blueprint_ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
+          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
 
       - name: Pipeline Configuration
         id: config
@@ -140,8 +140,12 @@ jobs:
           token: ${{ secrets.BOT_TOKEN }}
 
       - name: Build & Save Container
+        if: |
+          (((steps.preview-provider.outputs.cloud != '') && steps.preview-config.outputs.has_preview == 'true') ||
+           (!(steps.preview-provider.outputs.cloud != '')))
         uses: ./bp/ci/docker/container
         with:
+          local_image_only: ${{ (steps.preview-provider.outputs.cloud != '') }}
           semver: ${{ steps.build.outputs.semver }}
           environment: ${{ steps.config.outputs.environment }}
           package_name: ${{ steps.build.outputs.package_name }}
@@ -258,10 +262,10 @@ jobs:
     runs-on: ${{ needs.code-build.outputs.runner_set }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@c1fdcfa006d7203551969e7911ebae6a6fa33c1c
+        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
         with:
           source_ref: ${{ github.head_ref }}
-          blueprint_ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
+          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
 
       # Get Pipeline Config
 
@@ -340,6 +344,7 @@ jobs:
     concurrency:
       group: ${{ format('native-preview-{0}-pr{1}', github.repository_id, github.event.pull_request.number) }}
       cancel-in-progress: false
+      queue: max
     steps:
       - name: Check out trusted native preview configuration
         uses: actions/checkout@v7
@@ -352,7 +357,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: cloudopsworks/blueprints
-          ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
+          ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
           path: bp
           persist-credentials: false
 
@@ -407,6 +412,7 @@ jobs:
     concurrency:
       group: ${{ format('native-preview-{0}-pr{1}', github.repository_id, github.event.pull_request.number) }}
       cancel-in-progress: false
+      queue: max
     steps:
       - name: Check out trusted native preview configuration
         uses: actions/checkout@v7
@@ -419,7 +425,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: cloudopsworks/blueprints
-          ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
+          ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
           path: bp
           persist-credentials: false
 

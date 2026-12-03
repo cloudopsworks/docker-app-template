@@ -70,9 +70,9 @@ jobs:
       observability_agent: ${{ steps.config.outputs.observability_agent }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@c1fdcfa006d7203551969e7911ebae6a6fa33c1c
+        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
         with:
-          blueprint_ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
+          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
 
       - name: Pipeline Configuration
         id: config
@@ -88,8 +88,12 @@ jobs:
           token: ${{ secrets.BOT_TOKEN }}
 
       - name: Build & Save Container
+        if: |
+          (((steps.config.outputs.cloud == 'DIGITALOCEAN' || (steps.config.outputs.cloud == 'AZURE' && vars.AZURE_NATIVE_DEPLOYMENTS == 'true')) && steps.config.outputs.deployment_image_required == 'true') ||
+           (!(steps.config.outputs.cloud == 'DIGITALOCEAN' || (steps.config.outputs.cloud == 'AZURE' && vars.AZURE_NATIVE_DEPLOYMENTS == 'true'))))
         uses: ./bp/ci/docker/container
         with:
+          local_image_only: ${{ (steps.config.outputs.cloud == 'DIGITALOCEAN' || (steps.config.outputs.cloud == 'AZURE' && vars.AZURE_NATIVE_DEPLOYMENTS == 'true')) }}
           semver: ${{ steps.build.outputs.semver }}
           environment: ${{ steps.config.outputs.environment }}
           package_name: ${{ steps.build.outputs.package_name }}

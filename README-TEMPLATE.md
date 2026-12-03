@@ -232,6 +232,8 @@ a supported target in `inputs-global.yaml`. Without the variable, legacy Azure
 GHCR and client-secret registry publication keep their original credentials;
 Azure application, API and preview deployment do not run. DigitalOcean uses
 its native path when `cloud: digitalocean` is selected and does not use OIDC.
+Close outstanding previews with their original provider, opt-in setting, state backend,
+namespace and credentials before changing any of them. A template rollback does not remove a preview.
 
 Custom callers of this template's reusable deployment or registry workflow must
 pass `native_azure: true` and grant their Azure-only calling job
