@@ -64,17 +64,19 @@ jobs:
       environment: ${{ steps.config.outputs.environment }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@3ff02bd9fbab914027da6cb4007077c9ab0f9c29
+        uses: cloudopsworks/blueprints/cd/checkout@c1fdcfa006d7203551969e7911ebae6a6fa33c1c
         with:
-          blueprint_ref: '3ff02bd9fbab914027da6cb4007077c9ab0f9c29'
+          blueprint_ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
           source_ref: ${{ github.sha }}
 
       - name: Pipeline Configuration
         id: config
         uses: ./bp/ci/config
+        with:
+          azure_native_deployments: ${{ vars.AZURE_NATIVE_DEPLOYMENTS == 'true' }}
 
       - name: Validate maintenance target
-        if: ${{ steps.config.outputs.cloud == 'AZURE' || steps.config.outputs.cloud == 'DIGITALOCEAN' || inputs.target != 'app' }}
+        if: ${{ (steps.config.outputs.cloud == 'DIGITALOCEAN' || (steps.config.outputs.cloud == 'AZURE' && vars.AZURE_NATIVE_DEPLOYMENTS == 'true')) || inputs.target != 'app' }}
         uses: actions/github-script@v9
         env:
           APP_ONLY_LEGACY: 'true'
@@ -110,24 +112,21 @@ jobs:
               return core.setFailed('Provide the exact UUID of the abandoned Terraform lock.');
 
   unlock-environment:
+    if: >-
+      !(needs.preload.outputs.cloud == 'DIGITALOCEAN' || (needs.preload.outputs.cloud == 'AZURE' &&
+      vars.AZURE_NATIVE_DEPLOYMENTS == 'true')) &&
+      needs.preload.outputs.cloud != 'AZURE'
     needs:
       - preload
     name: 'Unlock Environment - Branch: ${{ github.ref_name }} - Env: ${{ inputs.unlockDeploymentName }}'
     runs-on: ${{ needs.preload.outputs.runner_set }}
     environment: ${{ inputs.unlockDeploymentName }}
-    permissions:
-      actions: write
-      contents: write
-      issues: write
-      packages: write
-      statuses: write
-      id-token: write
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@3ff02bd9fbab914027da6cb4007077c9ab0f9c29
+        uses: cloudopsworks/blueprints/cd/checkout@c1fdcfa006d7203551969e7911ebae6a6fa33c1c
         with:
-          blueprint_ref: '3ff02bd9fbab914027da6cb4007077c9ab0f9c29'
-          source_ref: ${{ (needs.preload.outputs.cloud == 'AZURE' || needs.preload.outputs.cloud == 'DIGITALOCEAN') && github.sha || github.ref }}
+          blueprint_ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
+          source_ref: ${{ github.ref }}
 
       - name: Install runner tools
         uses: ./bp/ci/common/install/runner-tools
@@ -151,6 +150,52 @@ jobs:
           project_key: ${{ needs.preload.outputs.project_key }}
           deployment_name: ${{ inputs.unlockDeploymentName }}
           environment: ${{ needs.preload.outputs.environment }}
+
+      - name: Unlock Application Deploy GCP
+        if: ${{ needs.preload.outputs.cloud == 'GCP' }}
+        uses: ./bp/cd/deploy/app/gcp
+        with:
+          unlock: true
+          lock_id: ${{ inputs.lockId }}
+          qualifier: ${{ inputs.qualifier }}
+          cloud_type: ${{ needs.preload.outputs.cloud_type }}
+          token: ${{ secrets.BOT_TOKEN }}
+          gcp_credentials: ${{ secrets.DEPLOYMENT_GCP_CREDENTIALS }}
+          gcp_impersonate_sa: ${{ needs.preload.outputs.deploy_gcp_impersonate_sa != '' && needs.preload.outputs.deploy_gcp_impersonate_sa || vars.DEPLOYMENT_GCP_IMPERSONATE_SA }}
+          gcp_project: ${{ needs.preload.outputs.gcp_project != '' && needs.preload.outputs.gcp_project || vars.DEPLOYMENT_GCP_PROJECT }}
+          gcp_region: ${{ needs.preload.outputs.gcp_region != '' && needs.preload.outputs.gcp_region || vars.DEPLOYMENT_GCP_REGION }}
+          terraform_state_conf: ${{ vars.DEPLOYMENT_STATE_CONF }}
+          release_name: ${{ needs.preload.outputs.release_name }}
+          release_version: 'v1'
+          project_key: ${{ needs.preload.outputs.project_key }}
+          deployment_name: ${{ inputs.unlockDeploymentName }}
+          environment: ${{ needs.preload.outputs.environment }}
+
+  unlock-environment-native:
+    if: >-
+      needs.preload.outputs.cloud == 'AZURE' &&
+      vars.AZURE_NATIVE_DEPLOYMENTS == 'true'
+    needs:
+      - preload
+    name: 'Native Unlock Environment - Env: ${{ inputs.unlockDeploymentName }}'
+    runs-on: ${{ needs.preload.outputs.runner_set }}
+    environment: ${{ inputs.unlockDeploymentName }}
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      packages: write
+      statuses: write
+      id-token: write
+    steps:
+      - name: Checkout w/Blueprint
+        uses: cloudopsworks/blueprints/cd/checkout@c1fdcfa006d7203551969e7911ebae6a6fa33c1c
+        with:
+          blueprint_ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
+          source_ref: ${{ github.sha }}
+
+      - name: Install runner tools
+        uses: ./bp/ci/common/install/runner-tools
 
       - name: Unlock API Azure
         if: ${{ needs.preload.outputs.cloud == 'AZURE' && needs.preload.outputs.apis_enabled == 'true' && inputs.target == 'api' }}
@@ -189,6 +234,30 @@ jobs:
           deployment_name: ${{ inputs.unlockDeploymentName }}
           environment: ${{ needs.preload.outputs.environment }}
 
+  unlock-environment-native-digitalocean:
+    if: >-
+      needs.preload.outputs.cloud == 'DIGITALOCEAN'
+    needs:
+      - preload
+    name: 'DigitalOcean Unlock Environment - Env: ${{ inputs.unlockDeploymentName }}'
+    runs-on: ${{ needs.preload.outputs.runner_set }}
+    environment: ${{ inputs.unlockDeploymentName }}
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      packages: write
+      statuses: write
+    steps:
+      - name: Checkout w/Blueprint
+        uses: cloudopsworks/blueprints/cd/checkout@c1fdcfa006d7203551969e7911ebae6a6fa33c1c
+        with:
+          blueprint_ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
+          source_ref: ${{ github.sha }}
+
+      - name: Install runner tools
+        uses: ./bp/ci/common/install/runner-tools
+
       - name: Unlock Application Deploy DigitalOcean
         if: ${{ needs.preload.outputs.cloud == 'DIGITALOCEAN' && inputs.target == 'app' }}
         uses: ./bp/cd/deploy/app/digitalocean
@@ -199,26 +268,6 @@ jobs:
           token: ${{ github.token }}
           state_access_key_id: ${{ secrets.DO_STATE_ACCESS_KEY_ID }}
           state_secret_access_key: ${{ secrets.DO_STATE_SECRET_ACCESS_KEY }}
-          terraform_state_conf: ${{ vars.DEPLOYMENT_STATE_CONF }}
-          release_name: ${{ needs.preload.outputs.release_name }}
-          release_version: 'v1'
-          project_key: ${{ needs.preload.outputs.project_key }}
-          deployment_name: ${{ inputs.unlockDeploymentName }}
-          environment: ${{ needs.preload.outputs.environment }}
-
-      - name: Unlock Application Deploy GCP
-        if: ${{ needs.preload.outputs.cloud == 'GCP' }}
-        uses: ./bp/cd/deploy/app/gcp
-        with:
-          unlock: true
-          lock_id: ${{ inputs.lockId }}
-          qualifier: ${{ inputs.qualifier }}
-          cloud_type: ${{ needs.preload.outputs.cloud_type }}
-          token: ${{ secrets.BOT_TOKEN }}
-          gcp_credentials: ${{ secrets.DEPLOYMENT_GCP_CREDENTIALS }}
-          gcp_impersonate_sa: ${{ needs.preload.outputs.deploy_gcp_impersonate_sa != '' && needs.preload.outputs.deploy_gcp_impersonate_sa || vars.DEPLOYMENT_GCP_IMPERSONATE_SA }}
-          gcp_project: ${{ needs.preload.outputs.gcp_project != '' && needs.preload.outputs.gcp_project || vars.DEPLOYMENT_GCP_PROJECT }}
-          gcp_region: ${{ needs.preload.outputs.gcp_region != '' && needs.preload.outputs.gcp_region || vars.DEPLOYMENT_GCP_REGION }}
           terraform_state_conf: ${{ vars.DEPLOYMENT_STATE_CONF }}
           release_name: ${{ needs.preload.outputs.release_name }}
           release_version: 'v1'

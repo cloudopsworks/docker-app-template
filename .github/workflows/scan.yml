@@ -90,13 +90,15 @@ jobs:
       trivy_enabled: ${{ steps.config.outputs.trivy_enabled }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@3ff02bd9fbab914027da6cb4007077c9ab0f9c29
+        uses: cloudopsworks/blueprints/cd/checkout@c1fdcfa006d7203551969e7911ebae6a6fa33c1c
         with:
-          blueprint_ref: '3ff02bd9fbab914027da6cb4007077c9ab0f9c29'
+          blueprint_ref: 'c1fdcfa006d7203551969e7911ebae6a6fa33c1c'
 
       - name: Pipeline Configuration
         id: config
         uses: ./bp/ci/scan/config
+        with:
+          azure_native_deployments: ${{ vars.AZURE_NATIVE_DEPLOYMENTS == 'true' }}
 
   scan-semgrep:
     name: Scan Code with semgrep

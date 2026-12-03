@@ -224,6 +224,20 @@ Key workflows in this template:
 
 ### Native Azure and DigitalOcean deployments
 
+**Existing applications:** Azure's new federated deployments are opt-in. Set
+the GitHub Actions configuration variable `AZURE_NATIVE_DEPLOYMENTS=true` at
+repository or organization scope, not just on a GitHub Environment, so the
+initial unprivileged job can select the Azure path. Select `cloud: azure` and
+a supported target in `inputs-global.yaml`. Without the variable, legacy Azure
+GHCR and client-secret registry publication keep their original credentials;
+Azure application, API and preview deployment do not run. DigitalOcean uses
+its native path when `cloud: digitalocean` is selected and does not use OIDC.
+
+Custom callers of this template's reusable deployment or registry workflow must
+pass `native_azure: true` and grant their Azure-only calling job
+`permissions: {id-token: write}` **in addition to their other required
+permissions**. Do not add this permission to shared AWS/GCP or PR-build jobs.
+
 Set one `cloud` and `cloud_type` in `.cloudopsworks/vars/inputs-global.yaml`, then copy the matching catalog from the [upgrade mapping below](#step-2--identify-the-deployment-type-for-each-environment-file)
 to `.cloudopsworks/vars/inputs-<environment>.yaml` and replace its placeholders.
 Only the Kubernetes deployment catalog is shared across clouds. The existing deployment and
