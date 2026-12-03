@@ -39,10 +39,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
+        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
         with:
           source_ref: ${{ github.head_ref }}
-          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
 
       - name: Pipeline Configuration
         id: config
@@ -89,10 +89,10 @@ jobs:
       environment: ${{ steps.config.outputs.environment }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
+        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
         with:
           source_ref: ${{ github.head_ref }}
-          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
 
       - name: Pipeline Configuration
         id: config
@@ -262,10 +262,10 @@ jobs:
     runs-on: ${{ needs.code-build.outputs.runner_set }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
+        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
         with:
           source_ref: ${{ github.head_ref }}
-          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
 
       # Get Pipeline Config
 
@@ -357,7 +357,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: cloudopsworks/blueprints
-          ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          ref: 'ec23ae73e608ef028361b12225871884048932cf'
           path: bp
           persist-credentials: false
 
@@ -425,7 +425,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: cloudopsworks/blueprints
-          ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          ref: 'ec23ae73e608ef028361b12225871884048932cf'
           path: bp
           persist-credentials: false
 

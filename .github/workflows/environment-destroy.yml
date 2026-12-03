@@ -61,9 +61,9 @@ jobs:
       environment: ${{ steps.config.outputs.environment }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
+        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
         with:
-          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
           source_ref: ${{ github.sha }}
 
       - name: Pipeline Configuration
@@ -117,9 +117,9 @@ jobs:
     environment: ${{ inputs.destroyedDeploymentName }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
+        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
         with:
-          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
           source_ref: ${{ github.ref }}
 
       - name: Install runner tools
@@ -181,9 +181,9 @@ jobs:
       id-token: write
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
+        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
         with:
-          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
           source_ref: ${{ github.sha }}
 
       - name: Install runner tools
@@ -240,9 +240,9 @@ jobs:
       statuses: write
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
+        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
         with:
-          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
           source_ref: ${{ github.sha }}
 
       - name: Install runner tools

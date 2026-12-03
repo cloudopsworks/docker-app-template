@@ -139,9 +139,9 @@ jobs:
       ARM_CLIENT_SECRET: ${{ !(inputs.cloud == 'DIGITALOCEAN' || (inputs.cloud == 'AZURE' && inputs.native_azure)) && secrets.azure_service_secret || '' }}
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@6f6f4eca4d58af3e43f5abab146351066cfa4a0b
+        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
         with:
-          blueprint_ref: '6f6f4eca4d58af3e43f5abab146351066cfa4a0b'
+          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
           source_ref: ${{ (inputs.cloud == 'DIGITALOCEAN' || (inputs.cloud == 'AZURE' && inputs.native_azure)) && github.sha || github.ref }}
 
       # Get Pipeline Config
