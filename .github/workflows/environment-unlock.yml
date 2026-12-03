@@ -80,6 +80,7 @@ jobs:
         uses: actions/github-script@v9
         env:
           APP_ONLY_LEGACY: 'true'
+          NATIVE_AZURE: ${{ vars.AZURE_NATIVE_DEPLOYMENTS == 'true' }}
           CLOUD: ${{ steps.config.outputs.cloud }}
           CLOUD_TYPE: ${{ steps.config.outputs.cloud_type }}
           APIS_ENABLED: ${{ steps.config.outputs.apis_enabled }}
@@ -90,8 +91,8 @@ jobs:
           LOCK_ID: ${{ inputs.lockId }}
         with:
           script: |
-            const { CLOUD, CLOUD_TYPE, APIS_ENABLED, DEPLOYMENT, REQUESTED_DEPLOYMENT, TARGET, QUALIFIER, LOCK_ID, APP_ONLY_LEGACY } = process.env;
-            if (APP_ONLY_LEGACY === 'true' && !['AZURE', 'DIGITALOCEAN'].includes(CLOUD)) {
+            const { CLOUD, CLOUD_TYPE, APIS_ENABLED, NATIVE_AZURE, DEPLOYMENT, REQUESTED_DEPLOYMENT, TARGET, QUALIFIER, LOCK_ID, APP_ONLY_LEGACY } = process.env;
+            if (APP_ONLY_LEGACY === 'true' && !(CLOUD === 'DIGITALOCEAN' || (CLOUD === 'AZURE' && NATIVE_AZURE === 'true'))) {
               if (TARGET !== 'app')
                 core.setFailed('This provider only supports application maintenance in the Docker template.');
               return;
@@ -189,9 +190,9 @@ jobs:
       id-token: write
     steps:
       - name: Checkout w/Blueprint
-        uses: cloudopsworks/blueprints/cd/checkout@ec23ae73e608ef028361b12225871884048932cf
+        uses: cloudopsworks/blueprints/cd/checkout@11166ecaaa72be06383ea501ee4b05a242e1398a
         with:
-          blueprint_ref: 'ec23ae73e608ef028361b12225871884048932cf'
+          blueprint_ref: '11166ecaaa72be06383ea501ee4b05a242e1398a'
           source_ref: ${{ github.sha }}
 
       - name: Install runner tools

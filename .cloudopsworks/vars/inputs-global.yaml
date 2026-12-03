@@ -112,7 +112,7 @@ repository_owner: "REPO_OWNER" # Required
 #    http_server_error_statuses: "500,501,502,503,504,505"
 #
 # Optional API publication to an existing Azure API Management service.
-# Configure the API under .cloudopsworks/vars/apigw/.
+# Applies to native Azure only. See apigw/apis-global.yaml and apigw/apis-<environment>.yaml.
 #apis:
 #  enabled: true
 #

@@ -1,0 +1,35 @@
+environment: dev
+
+# Azure API Management catalog (opt-in).
+# Remove the first "# " from the lines between BEGIN/END to enable the single-API example.
+# Leave the optional second API and optional Azure defaults commented unless needed.
+# Existing azure.apim singleton configurations must not enable this block without a state handoff.
+#
+# BEGIN AZURE CATALOG
+# # Azure APIM APIs. Match each name/version in apis-global.yaml when deploying on Azure.
+# # Set any default from azure below on an entry to override it for that API.
+# azure_apim:
+#   - name: test
+#     version: v2
+#     file_name: azure/test # Azure spec stem under the shared api_files_dir.
+#     path: test-apis/api/2.0 # Optional Azure route; defaults to name/version.
+#     display_name: Test API v2
+#   # Optional second API. Also enable status/v1 in apis-global.yaml.
+#   # - name: status
+#   #   version: v1
+#   #   file_name: azure/status
+#
+# azure:
+#   # Existing APIM service managed by the platform's Terragrunt project.
+#   resource_group: example-apim-dev-rg
+#   api_management_name: example-apim-dev
+#
+#   # Optional defaults for every azure_apim entry in this environment.
+#   # service_url: https://backend.example.com # Backend URL.
+#   # subscription_required: true # An API entry can override this with false.
+#   # Checks existence only; does not link products. An API can override with [].
+#   # required_product_ids: [existing-product-id]
+#   # The default policy is applied to each API individually, never to the APIM service.
+#   # policy_xml: |-
+#   #   <policies><inbound><base /></inbound><backend><base /></backend><outbound><base /></outbound><on-error><base /></on-error></policies>
+# END AZURE CATALOG
