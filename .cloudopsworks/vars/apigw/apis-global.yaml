@@ -1,4 +1,15 @@
-# API inventory for Azure API Management. Docker's AWS/GCP deployment stays application-only.
+##
+# (c) 2021-2026
+#     Cloud Ops Works LLC - https://cloudops.works/
+#     Find us on:
+#       GitHub: https://github.com/cloudopsworks
+#       WebSite: https://cloudops.works
+#     Distributed Under Apache v2.0 License
+#
+
+# Shared API inventory schema for AWS API Gateway and Azure API Management.
+# Docker workflows publish APIs only on native Azure; AWS and GCP stay application-only.
+provider: aws # Legacy setting; not a second provider selector.
 apis:
   - name: test
     version: v2
